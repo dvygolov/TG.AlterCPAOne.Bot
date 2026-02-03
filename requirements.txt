@@ -1,0 +1,6 @@
+aiogram>=3.0
+loguru
+python-dotenv
+sqlalchemy[asyncio]
+aiosqlite
+aiohttp
