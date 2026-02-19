@@ -11,12 +11,19 @@ from aiogram.fsm.storage.memory import MemoryStorage
 from .config import load_config, Roles, ROLE_PERMISSIONS
 from .database import init_db, get_db
 from .middlewares import AuthMiddleware
+from .middlewares.device_detection import DeviceDetectionMiddleware
 from .handlers import (
     start_router,
     admin_router,
     filters_router,
     tracker_router,
-    stats_router
+    stats_router,
+    analytics_router,
+    templates_router,
+    comments_router,
+    assignments_router,
+    alerts_router,
+    automation_router
 )
 
 async def on_startup(bot: Bot, config):
@@ -91,6 +98,15 @@ async def main():
     dp.include_router(filters_router)
     dp.include_router(tracker_router)
     dp.include_router(stats_router)
+    dp.include_router(analytics_router)
+    dp.include_router(templates_router)
+    dp.include_router(comments_router)
+    dp.include_router(assignments_router)
+    dp.include_router(alerts_router)
+    dp.include_router(automation_router)
+    
+    dp.message.middleware(DeviceDetectionMiddleware())
+    dp.callback_query.middleware(DeviceDetectionMiddleware())
     
     try:
         await on_startup(bot, config)

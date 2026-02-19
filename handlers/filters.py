@@ -20,6 +20,7 @@ from ..utils.formatters import (
     format_error_message,
     format_warning_message
 )
+from ..utils.visualizations import format_progress_bar_html, format_metric_with_indicator
 from ..utils.states import CreateCampaignStates, BlockIPStates, EditCampaignStates, CheckVisitStates
 from ..utils.helpers import parse_countries
 from ..middlewares.role import require_permission
@@ -125,6 +126,36 @@ async def show_campaign_details(callback: CallbackQuery, user: User):
             return
         
         text = format_campaign_detailed(response)
+        
+        from ..database import get_db
+        db = get_db()
+        
+        async with db.get_session() as session:
+            from sqlalchemy import select
+            assignments_query = select(CampaignAssignment).where(
+                CampaignAssignment.campaign_id == campaign_id
+            )
+            assignments_result = await session.execute(assignments_query)
+            assignments = list(assignments_result.scalars().all())
+            
+            if assignments:
+                assignees = []
+                for assignment in assignments:
+                    assignee = await db.get_user(assignment.user_id)
+                    if assignee:
+                        assignees.append(f"@{assignee.username or f'User{assignee.telegram_id}'}")
+                if assignees:
+                    text += f"\n\n👤 <b>Ответственные:</b> {', '.join(assignees)}"
+            
+            comments_query = select(Comment).where(
+                Comment.entity_type == "campaign",
+                Comment.entity_id == campaign_id
+            )
+            comments_result = await session.execute(comments_query)
+            comments_count = len(list(comments_result.scalars().all()))
+            
+            if comments_count > 0:
+                text += f"\n💬 <b>Комментариев:</b> {comments_count}"
         
         await callback.message.edit_text(
             text,
@@ -720,7 +751,11 @@ async def do_block(message: Message, state: FSMContext, user: User, is_callback:
 async def edit_campaign_menu(callback: CallbackQuery, user: User):
     campaign_id = int(callback.data.split(":")[-1])
     
-    text = f"<blockquote>{Emoji.SETTINGS} <b>Редактирование кампании #{campaign_id}</b></blockquote>\n\nВыбери категорию настроек:"
+    text = (
+        f"<blockquote>{Emoji.SETTINGS} <b>Редактирование кампании #{campaign_id}</b></blockquote>\n\n"
+        f"Выбери категорию настроек:\n\n"
+        f"💡 <i>Совет: Используй шаблоны для быстрого создания похожих кампаний</i>"
+    )
     
     from ..keyboards.inline import get_campaign_full_edit_keyboard
     

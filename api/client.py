@@ -45,6 +45,8 @@ class AlterCPAClient:
             params = {}
         if 'id' not in params and 'id=' not in endpoint:
             params['id'] = self.api_token
+        if 'key' not in params and 'key=' not in endpoint:
+            params['key'] = self.api_token
         
         last_exception = None
         
@@ -167,7 +169,8 @@ class AlterCPAClient:
             "bad-type": "Неверный тип",
             "no-item": "Не указана группировка",
             "no-from": "Не указана дата начала",
-            "no-to": "Не указана дата конца"
+            "no-to": "Не указана дата конца",
+            "key": "Неверный или отсутствующий API-ключ. Проверь ALTERCPA_API_TOKEN в .env"
         }
         
         return error_messages.get(error_code, f"Ошибка: {error_code}")

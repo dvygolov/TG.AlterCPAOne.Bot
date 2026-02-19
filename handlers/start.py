@@ -6,7 +6,7 @@ from aiogram.types import Message, CallbackQuery
 from loguru import logger
 
 from ..database.models import User
-from ..config import Emoji
+from ..config import Emoji, Permissions
 from ..keyboards.inline import get_main_menu, get_filter_menu, get_tracker_menu, get_stats_menu, get_team_menu, get_back_button
 from ..utils.formatters import format_user_profile
 from ..middlewares.role import get_role_emoji, get_role_name
@@ -26,7 +26,11 @@ async def cmd_start(message: Message, user: User):
         f"<b>⚡ Возможности:</b>\n"
         f"├ 🔍 Фильтрация трафика\n"
         f"├ 📊 Трекинг лидов\n"
-        f"├ 📈 Аналитика ROI\n"
+        f"├ 📈 Расширенная аналитика\n"
+        f"├ 📋 Шаблоны кампаний\n"
+        f"├ 🔔 Умные уведомления\n"
+        f"├ 🤖 Автоматизация\n"
+        f"├ 💬 Комментарии\n"
         f"└ 👥 Командная работа\n\n"
         f"<i>👇 Выбери раздел</i>"
     )
@@ -47,6 +51,12 @@ async def show_main_menu(callback: CallbackQuery, user: User):
     text = (
         f"<blockquote>🎯 <b>{BOT_NAME}</b>\n{role_emoji} {role_name}</blockquote>\n\n"
         f"<b>🏠 Главное меню</b>\n\n"
+        f"<b>✨ Новое в 2026:</b>\n"
+        f"• 📊 Графики и дашборды\n"
+        f"• 📋 Шаблоны кампаний\n"
+        f"• 🔔 Умные уведомления\n"
+        f"• 🤖 Автоматизация\n"
+        f"• 💬 Комментарии\n\n"
         f"<i>👇 Выбери раздел</i>"
     )
     
@@ -59,12 +69,18 @@ async def show_main_menu(callback: CallbackQuery, user: User):
 
 @router.callback_query(F.data == "menu:filters")
 async def show_filters_menu(callback: CallbackQuery, user: User):
+    from ..keyboards.inline import get_templates_list_keyboard
+    from ..services.templates import TemplateService
+    from ..database import get_db
+    
     text = (
         f"<b>🔍 Фильтры трафика</b>\n\n"
         f"┌ 📋 <b>Кампании</b>\n"
         f"│    Список и управление\n"
         f"├ ➕ <b>Создать</b>\n"
         f"│    Новая кампания\n"
+        f"├ 📋 <b>Шаблоны</b>\n"
+        f"│    Сохраненные шаблоны\n"
         f"├ 🚫 <b>Блокировка</b>\n"
         f"│    IP и headers\n"
         f"└ 🔎 <b>Проверка</b>\n"
@@ -72,9 +88,18 @@ async def show_filters_menu(callback: CallbackQuery, user: User):
         f"<i>👇 Выбери действие</i>"
     )
     
+    menu = get_filter_menu(user)
+    
+    if user.has_permission(Permissions.CREATE_CAMPAIGN):
+        from aiogram.types import InlineKeyboardButton
+        from aiogram.utils.keyboard import InlineKeyboardBuilder
+        builder = InlineKeyboardBuilder.from_markup(menu)
+        builder.row(InlineKeyboardButton(text="📋 Шаблоны", callback_data="templates:list"))
+        menu = builder.as_markup()
+    
     await callback.message.edit_text(
         text,
-        reply_markup=get_filter_menu(user),
+        reply_markup=menu,
         parse_mode="HTML"
     )
     await callback.answer()
@@ -101,6 +126,8 @@ async def show_tracker_menu(callback: CallbackQuery, user: User):
 
 @router.callback_query(F.data == "menu:stats")
 async def show_stats_menu(callback: CallbackQuery, user: User):
+    from ..keyboards.inline import get_analytics_menu_keyboard
+    
     text = (
         f"<b>📈 Статистика</b>\n\n"
         f"┌ 📅 <b>Периоды</b>\n"
@@ -108,14 +135,16 @@ async def show_stats_menu(callback: CallbackQuery, user: User):
         f"│    Месяц • Свой период\n"
         f"├ 📊 <b>Группировки</b>\n"
         f"│    20+ вариантов анализа\n"
+        f"├ 📈 <b>Аналитика</b>\n"
+        f"│    Графики • Сравнения • Дашборд\n"
         f"└ 📤 <b>Экспорт</b>\n"
         f"     Выгрузка в CSV\n\n"
-        f"<i>👇 Выбери период</i>"
+        f"<i>👇 Выбери раздел</i>"
     )
     
     await callback.message.edit_text(
         text,
-        reply_markup=get_stats_menu(user),
+        reply_markup=get_analytics_menu_keyboard(),
         parse_mode="HTML"
     )
     await callback.answer()

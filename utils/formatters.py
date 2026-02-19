@@ -6,7 +6,8 @@ from datetime import datetime
 from ..config import Emoji, Roles
 from ..database.models import User
 from ..middlewares.role import get_role_emoji, get_role_name
-from .helpers import format_currency, escape_html, format_percentage, format_number, format_timestamp, truncate_text
+from .helpers import format_currency, escape_html, format_percentage, format_number, format_timestamp, truncate_text, create_progress_bar
+from .visualizations import format_metric_with_indicator
 
 def format_user_profile(user: User) -> str:
 
@@ -18,16 +19,13 @@ def format_user_profile(user: User) -> str:
     lines.append("")
     lines.append(f"<b>ID:</b> <code>{user.telegram_id}</code>")
     
-    username = escape_html(user.username or "")
-    if username:
-        lines.append(f"<b>Username:</b> @{username}")
+    if escape_html(user.username or ""):
+        lines.append(f"<b>Username:</b> @{escape_html(user.username or "")}")
     
-    first_name = escape_html(user.first_name or "")
-    if first_name:
-        name = first_name
-        last_name = escape_html(user.last_name or "")
-        if last_name:
-            name += f" {last_name}"
+    if escape_html(user.first_name or ""):
+        name = escape_html(user.first_name or "")
+        if escape_html(user.last_name or ""):
+            name += f" {escape_html(user.last_name or "")}"
         lines.append(f"<b>Имя:</b> {name}")
     
     lines.append(f"<b>Роль:</b> {role_name}")
@@ -206,18 +204,47 @@ def format_campaign_detailed(campaign: Dict[str, Any]) -> str:
         click = stats.get('click', 0)
         black_visits = stats.get('black', 0)
         white_visits = stats.get('white', 0)
-        lines.append(f"   Кликов: {format_number(click, 0)} (target: {black_visits}, blocked: {white_visits})")
+        
+        if click > 0:
+            target_percent = (black_visits / click) * 100
+            blocked_percent = (white_visits / click) * 100
+            target_bar = create_progress_bar(black_visits, click, 15)
+            blocked_bar = create_progress_bar(white_visits, click, 15)
+            lines.append(f"   Кликов: {format_number(click, 0)}")
+            lines.append(f"   ├ Target: {target_bar} {target_percent:.1f}% ({black_visits})")
+            lines.append(f"   └ Blocked: {blocked_bar} {blocked_percent:.1f}% ({white_visits})")
+        else:
+            lines.append(f"   Кликов: {format_number(click, 0)}")
         
         leads = stats.get('leads', 0)
         approve = stats.get('approve', 0)
         cancel = stats.get('cancel', 0)
-        lines.append(f"   Лидов: {format_number(leads, 0)} (✅ {approve} | ❌ {cancel})")
+        
+        if leads > 0:
+            approve_percent = (approve / leads) * 100
+            cancel_percent = (cancel / leads) * 100
+            approve_bar = create_progress_bar(approve, leads, 15)
+            cancel_bar = create_progress_bar(cancel, leads, 15)
+            lines.append(f"   Лидов: {format_number(leads, 0)}")
+            lines.append(f"   ├ ✅ Approve: {approve_bar} {approve_percent:.1f}% ({approve})")
+            lines.append(f"   └ ❌ Cancel: {cancel_bar} {cancel_percent:.1f}% ({cancel})")
+        else:
+            lines.append(f"   Лидов: {format_number(leads, 0)}")
         
         cash = stats.get('cash', 0)
         cr = stats.get('cr', 0)
         epc = stats.get('epc', 0)
         appr = stats.get('appr', 0)
-        lines.append(f"   💰 {format_currency(cash)} | CR: {cr:.1f}% | EPC: ${epc:.2f} | Appr: {appr:.1f}%")
+        
+        cr_indicator = format_metric_with_indicator(cr, 5.0, True)
+        roi = (cash - stats.get('spend', 0)) / stats.get('spend', 1) * 100 if stats.get('spend', 0) > 0 else 0
+        roi_indicator = format_metric_with_indicator(roi, 0, True)
+        
+        lines.append(f"   💰 Доход: {format_currency(cash)}")
+        lines.append(f"   📈 CR: {cr_indicator}")
+        lines.append(f"   💵 EPC: ${epc:.2f}")
+        lines.append(f"   📊 ROI: {roi_indicator}")
+        lines.append(f"   ✅ Appr: {appr:.1f}%")
     
     api = campaign.get('api')
     if api:
@@ -417,16 +444,13 @@ def format_user_info(user: User, added_by_username: Optional[str] = None) -> str
     lines.append("")
     lines.append(f"<b>ID:</b> <code>{user.telegram_id}</code>")
     
-    username = escape_html(user.username or "")
-    if username:
-        lines.append(f"<b>Username:</b> @{username}")
+    if escape_html(user.username or ""):
+        lines.append(f"<b>Username:</b> @{escape_html(user.username or "")}")
     
-    first_name = escape_html(user.first_name or "")
-    if first_name:
-        name = first_name
-        last_name = escape_html(user.last_name or "")
-        if last_name:
-            name += f" {last_name}"
+    if escape_html(user.first_name or ""):
+        name = escape_html(user.first_name or "")
+        if escape_html(user.last_name or ""):
+            name += f" {escape_html(user.last_name or "")}"
         lines.append(f"<b>Имя:</b> {name}")
     
     lines.append(f"<b>Роль:</b> {role_name}")

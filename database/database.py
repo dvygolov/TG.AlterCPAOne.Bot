@@ -1,11 +1,11 @@
 # by ment0r_tg
 
-from typing import Optional, List
+from typing import Optional, List, Any
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine, async_sessionmaker
 from sqlalchemy import select, delete, update
 from loguru import logger
 
-from .models import Base, User, Setting
+from .models import Base, User, Setting, Comment, CampaignAssignment, UserNotificationSettings
 from ..config import Roles, ROLE_PERMISSIONS
 
 class Database:
@@ -195,6 +195,44 @@ class Database:
             )
             await session.commit()
             return result.rowcount > 0
+    
+    async def get_notification_settings(self, user_id: int) -> UserNotificationSettings:
+        async with self.get_session() as session:
+            from sqlalchemy import select
+            result = await session.execute(
+                select(UserNotificationSettings).where(UserNotificationSettings.user_id == user_id)
+            )
+            settings = result.scalar_one_or_none()
+            if not settings:
+                settings = UserNotificationSettings(user_id=user_id)
+                session.add(settings)
+                await session.commit()
+                await session.refresh(settings)
+            return settings
+    
+    async def update_notification_setting(
+        self,
+        user_id: int,
+        setting_name: str,
+        value: Any
+    ) -> bool:
+        async with self.get_session() as session:
+            from sqlalchemy import select
+            result = await session.execute(
+                select(UserNotificationSettings).where(UserNotificationSettings.user_id == user_id)
+            )
+            settings = result.scalar_one_or_none()
+            if not settings:
+                settings = UserNotificationSettings(user_id=user_id)
+                session.add(settings)
+                await session.flush()
+            
+            if hasattr(settings, setting_name):
+                setattr(settings, setting_name, value)
+                await session.commit()
+                logger.info(f"Notification setting updated: {user_id} -> {setting_name}={value}")
+                return True
+            return False
 
 _db: Optional[Database] = None
 

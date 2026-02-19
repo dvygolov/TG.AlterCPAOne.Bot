@@ -25,7 +25,8 @@ from ..utils.formatters import (
     format_error_message
 )
 from ..utils.states import CustomStatsStates
-from ..utils.helpers import parse_date
+from ..utils.helpers import parse_date, format_currency
+from ..utils.visualizations import format_progress_bar_html, format_metric_with_indicator
 from ..middlewares.role import require_permission
 
 router = Router(name="stats")
@@ -39,6 +40,34 @@ def get_stats_api() -> StatsAPI:
 @router.callback_query(F.data == "stats:main")
 @require_permission(Permissions.VIEW_STATS)
 async def stats_main_menu(callback: CallbackQuery, state: FSMContext, user: User):
+    await state.clear()
+    
+    from ..keyboards.inline import get_analytics_menu_keyboard
+    
+    text = (
+        f"<blockquote>📊 <b>Статистика и аналитика</b></blockquote>\n\n"
+        f"<b>📈 Расширенная аналитика:</b>\n"
+        f"• Графики и дашборды\n"
+        f"• Сравнение периодов\n"
+        f"• Производительность кампаний\n\n"
+        f"<b>📅 Базовая статистика:</b>\n"
+        f"• По периодам\n"
+        f"• С группировками\n"
+        f"• Экспорт данных\n\n"
+        f"<i>👇 Выбери раздел</i>"
+    )
+    
+    await callback.message.edit_text(
+        text,
+        reply_markup=get_analytics_menu_keyboard(),
+        parse_mode="HTML"
+    )
+    await callback.answer()
+
+
+@router.callback_query(F.data == "stats:periods")
+@require_permission(Permissions.VIEW_STATS)
+async def show_stats_periods(callback: CallbackQuery, state: FSMContext, user: User):
     await state.clear()
     
     text = f"<blockquote>📊 <b>Статистика кликов</b></blockquote>\n\nВыбери период:"
@@ -256,7 +285,7 @@ async def stats_select_grouping(callback: CallbackQuery, state: FSMContext, user
             text += f"Approve: {appr:.1f}% | CPA: ${cpa:.2f}"
         
         if stats:
-            items_count = len(stats) if isinstance(stats, dict) else 0
+            items_count = len(stats) if isinstance(stats, list) else (len(stats) if isinstance(stats, dict) else 0)
             text += f"\n\n<i>Записей: {items_count}</i>"
         
         await callback.message.edit_text(

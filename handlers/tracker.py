@@ -82,8 +82,11 @@ async def show_leads_list(callback: CallbackQuery, user: User):
         
     except Exception as e:
         logger.error(f"Error fetching leads: {e}")
+        err_text = str(e)
+        if "401" in err_text or '"error":"key"' in err_text or "'error':'key'" in err_text:
+            err_text = "Неверный или просроченный API-ключ AlterCPA. Проверь ALTERCPA_API_TOKEN в .env"
         await callback.message.edit_text(
-            format_error_message(f"Ошибка загрузки лидов: {str(e)}"),
+            format_error_message(f"Ошибка загрузки лидов: {err_text}"),
             reply_markup=get_back_button("menu:tracker"),
             parse_mode="HTML"
         )
@@ -144,6 +147,21 @@ async def show_lead_details(callback: CallbackQuery, user: User):
             return
         
         text = format_lead_detailed(lead)
+        
+        from ..database import get_db
+        db = get_db()
+        
+        async with db.get_session() as session:
+            from sqlalchemy import select
+            comments_query = select(Comment).where(
+                Comment.entity_type == "lead",
+                Comment.entity_id == lead_id
+            )
+            comments_result = await session.execute(comments_query)
+            comments_count = len(list(comments_result.scalars().all()))
+            
+            if comments_count > 0:
+                text += f"\n\n💬 <b>Комментариев:</b> {comments_count}"
         
         await callback.message.edit_text(
             text,

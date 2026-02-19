@@ -23,10 +23,12 @@ def get_main_menu(user: User) -> InlineKeyboardMarkup:
     if user.has_permission(Permissions.VIEW_TEAM) or user.role == Roles.OWNER:
         builder.button(text="👥 Команда", callback_data="menu:team")
     
+    builder.button(text="🔔 Уведомления", callback_data="alerts:settings")
+    builder.button(text="🤖 Автоматизация", callback_data="automation:list")
     builder.button(text="👤 Профиль", callback_data="menu:profile")
     builder.button(text="❓ Помощь", callback_data="menu:help")
     
-    builder.adjust(2, 2, 2)
+    builder.adjust(2, 2, 2, 1)
     return builder.as_markup()
 
 
@@ -119,6 +121,22 @@ def get_campaign_actions(campaign_id: int, user: User) -> InlineKeyboardMarkup:
         callback_data=f"campaign:stats:{campaign_id}"
     )
     
+    builder.button(
+        text=f"💬 Комментарии",
+        callback_data=f"comment:list:campaign:{campaign_id}"
+    )
+    
+    builder.button(
+        text=f"👤 Ответственные",
+        callback_data=f"assign:view:{campaign_id}"
+    )
+    
+    if user.has_permission(Permissions.CREATE_CAMPAIGN):
+        builder.button(
+            text=f"📋 Сохранить как шаблон",
+            callback_data=f"template:save_from_campaign:{campaign_id}"
+        )
+    
     if user.has_permission(Permissions.DELETE_CAMPAIGN):
         builder.button(
             text=f"{Emoji.DELETE} Удалить",
@@ -130,7 +148,7 @@ def get_campaign_actions(campaign_id: int, user: User) -> InlineKeyboardMarkup:
         callback_data="filters:list"
     )
     
-    builder.adjust(2, 1, 1, 1)
+    builder.adjust(2, 2, 2, 1, 1)
     
     return builder.as_markup()
 
@@ -491,11 +509,16 @@ def get_lead_actions(lead_id: int, user: User) -> InlineKeyboardMarkup:
         )
     
     builder.button(
+        text=f"💬 Комментарии",
+        callback_data=f"comment:list:lead:{lead_id}"
+    )
+    
+    builder.button(
         text=f"{Emoji.BACK} К списку",
         callback_data="tracker:leads"
     )
     
-    builder.adjust(1)
+    builder.adjust(1, 1)
     
     return builder.as_markup()
 
@@ -1054,4 +1077,126 @@ def get_role_selection_keyboard(user_id: int) -> InlineKeyboardMarkup:
     
     builder.adjust(1)
     
+    return builder.as_markup()
+
+
+def get_comparison_period_keyboard() -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    
+    periods = [
+        ("📅 Сегодня vs Вчера", "today_yesterday"),
+        ("📅 Эта неделя vs Прошлая", "week"),
+        ("📅 Этот месяц vs Прошлый", "month"),
+    ]
+    
+    for text, period in periods:
+        builder.button(text=text, callback_data=f"analytics:compare:{period}")
+    
+    builder.button(text=f"{Emoji.BACK} Назад", callback_data="menu:stats")
+    
+    builder.adjust(1, 1, 1, 1)
+    return builder.as_markup()
+
+
+def get_templates_list_keyboard(templates: List, user: User) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    
+    for template in templates[:15]:
+        builder.button(
+            text=f"📋 {template.name[:30]}",
+            callback_data=f"template:view:{template.id}"
+        )
+    
+    if user.has_permission(Permissions.CREATE_CAMPAIGN):
+        builder.button(text=f"{Emoji.CREATE} Создать шаблон", callback_data="template:create")
+    
+    builder.button(text=f"{Emoji.BACK} Назад", callback_data="menu:filters")
+    
+    builder.adjust(1)
+    return builder.as_markup()
+
+
+def get_template_actions_keyboard(template_id: int, user: User) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    
+    builder.button(text=f"{Emoji.CREATE} Применить", callback_data=f"template:apply:{template_id}")
+    
+    if user.has_permission(Permissions.CREATE_CAMPAIGN):
+        builder.button(text=f"{Emoji.DELETE} Удалить", callback_data=f"template:delete:{template_id}")
+    
+    builder.button(text=f"{Emoji.BACK} К списку", callback_data="templates:list")
+    
+    builder.adjust(1, 1, 1)
+    return builder.as_markup()
+
+
+def get_users_selection_keyboard(users: List[User], callback_prefix: str) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    
+    for user in users[:20]:
+        username = user.username or f"User{user.telegram_id}"
+        builder.button(
+            text=f"👤 @{username}",
+            callback_data=f"{callback_prefix}:{user.telegram_id}"
+        )
+    
+    builder.button(text=f"{Emoji.BACK} Назад", callback_data="menu:team")
+    
+    builder.adjust(1)
+    return builder.as_markup()
+
+
+def get_notification_settings_keyboard(settings) -> InlineKeyboardMarkup:
+    from ..database.models import UserNotificationSettings
+    
+    builder = InlineKeyboardBuilder()
+    
+    high_cr_icon = "✅" if settings.high_cr_enabled else "❌"
+    builder.button(
+        text=f"{high_cr_icon} Высокий CR лидов ({settings.high_cr_threshold}%)",
+        callback_data="notify:toggle:high_cr_enabled"
+    )
+    
+    drop_icon = "✅" if settings.campaign_drop_enabled else "❌"
+    builder.button(
+        text=f"{drop_icon} Падение метрик ({settings.campaign_drop_threshold}%)",
+        callback_data="notify:toggle:campaign_drop_enabled"
+    )
+    
+    limit_icon = "✅" if settings.spend_limit_enabled else "❌"
+    builder.button(
+        text=f"{limit_icon} Лимиты расходов ({settings.spend_limit_threshold}%)",
+        callback_data="notify:toggle:spend_limit_enabled"
+    )
+    
+    daily_icon = "✅" if settings.daily_summary_enabled else "❌"
+    builder.button(
+        text=f"{daily_icon} Ежедневные сводки ({settings.daily_summary_time or '20:00'})",
+        callback_data="notify:toggle:daily_summary_enabled"
+    )
+    
+    weekly_icon = "✅" if settings.weekly_summary_enabled else "❌"
+    builder.button(
+        text=f"{weekly_icon} Недельные сводки",
+        callback_data="notify:toggle:weekly_summary_enabled"
+    )
+    
+    builder.button(text="⚙️ Настроить пороги", callback_data="notify:thresholds")
+    builder.button(text="◀️ Назад", callback_data="menu:main")
+    
+    builder.adjust(1)
+    return builder.as_markup()
+
+
+def get_analytics_menu_keyboard() -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    
+    builder.button(text="📊 Дашборд", callback_data="analytics:dashboard")
+    builder.button(text="📈 Сравнение", callback_data="analytics:compare")
+    builder.button(text="📉 ROI график", callback_data="analytics:roi_chart")
+    builder.button(text="🎯 Производительность", callback_data="analytics:campaigns_performance")
+    builder.button(text="📅 Базовая статистика", callback_data="stats:periods")
+    builder.button(text=f"{Emoji.BACK} Назад", callback_data="menu:main")
+    
+    builder.adjust(2, 2, 1, 1)
     return builder.as_markup()

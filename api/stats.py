@@ -68,13 +68,19 @@ class StatsAPI(AlterCPAClient):
             **filters
         )
     
-    def parse_stats(self, response: Dict[str, Any]) -> tuple[Dict[str, Any], Dict[str, Any]]:
+    def parse_stats(self, response: Any) -> tuple[Any, Dict[str, Any]]:
     
+        if isinstance(response, list):
+            return response, {}
+        if not isinstance(response, dict):
+            return [], {}
         if not self.check_response(response):
-            return {}, {}
+            return [], {}
         
-        stats = response.get('stats', {})
+        stats = response.get('stats', [])
         total = response.get('total', {})
+        if not isinstance(total, dict):
+            total = {}
         
         return stats, total
     
